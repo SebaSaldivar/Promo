@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador RAI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f7f6; font-family: 'Segoe UI', sans-serif; }
+        .card { border: none; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .header-section { background: #004a99; color: white; padding: 30px 0; border-radius: 0 0 25px 25px; margin-bottom: 30px; }
+        
+        /* Colores solicitados */
+        .status-recursa { background-color: #ff0000 !important; color: white !important; }
+        .status-promociona { background-color: #28a745 !important; color: white !important; }
+        .status-final { background-color: #0000ff !important; color: white !important; }
+        
+        .result-box { border-radius: 10px; padding: 20px; margin-top: 20px; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="header-section text-center">
+    <h1>Simulador de Calificaciones RAI</h1>
+    <p>2026</p>
+</div>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card p-4 mb-4">
+                <h5 class="text-center mb-4">Tipo de materia:</h5>
+                <div class="d-flex justify-content-center gap-3">
+                    <button class="btn btn-outline-primary btn-lg" onclick="setModo('cuatrimestral')">Cuatrimestral</button>
+                    <button class="btn btn-outline-primary btn-lg" onclick="setModo('anual')">Anual</button>
+                </div>
+            </div>
+
+            <div id="form-container" class="card p-4 d-none">
+                <div class="form-check form-switch mb-4">
+                    <input class="form-check-input" type="checkbox" id="esPromocionable" checked>
+                    <label class="form-check-label" for="esPromocionable">Materia con régimen de promoción</label>
+                </div>
+
+                <div id="campos-notas"></div>
+
+                <button class="btn btn-dark w-100 mt-3 btn-lg" onclick="calcularResultado()">Verificar Situación</button>
+
+                <div id="resultado" class="result-box text-center">
+                    <h2 id="res-titulo" class="fw-bold"></h2>
+                    <p id="res-detalle" class="lead mb-0"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let modoActual = '';
+
+    function setModo(modo) {
+        modoActual = modo;
+        document.getElementById('form-container').classList.remove('d-none');
+        document.getElementById('resultado').style.display = 'none';
+        const campos = document.getElementById('campos-notas');
+        campos.innerHTML = '';
+        
+        const iteraciones = modo === 'cuatrimestral' ? 1 : 2;
+        for(let i=1; i<=iteraciones; i++) {
+            campos.innerHTML += `
+                <div class="row mb-3 p-3 border rounded bg-light">
+                    <h6>${modo === 'anual' ? 'Instancia ' + i : 'Evaluación'}</h6>
+                    <div class="col-md-6">
+                        <label class="form-label small">Nota Parcial</label>
+                        <input type="number" class="form-control nota-p" data-id="${i}" min="0" max="10" oninput="validarParcial(this)">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Nota Recuperatorio</label>
+                        <input type="number" class="form-control nota-r" id="recu-${i}" min="0" max="10" oninput="validarNota(this)">
+                    </div>
+                </div>`;
+        }
+    }
+
+    function validarNota(input) {
+        if(input.value > 10) input.value = 10;
+        if(input.value < 0) input.value = 0;
+    }
+
+    function validarParcial(input) {
+        validarNota(input);
+        const id = input.dataset.id;
+        const recuInput = document.getElementById(`recu-${id}`);
+        if(input.value !== "" && parseFloat(input.value) <= 1) {
+            recuInput.value = "";
+            recuInput.disabled = true;
+        } else {
+            recuInput.disabled = false;
+        }
+    }
+
+    function calcularResultado() {
+        const parciales = document.querySelectorAll('.nota-p');
+        const recuperatorios = document.querySelectorAll('.nota-r');
+        const promoActiva = document.getElementById('esPromocionable').checked;
+        
+        let estadoFinal = "PROMOCIONA"; 
+        let motivo = "";
+
+        for (let i = 0; i < parciales.length; i++) {
+            let p = parciales[i].value === "" ? null : parseFloat(parciales[i].value);
+            let r = recuperatorios[i].value === "" ? null : parseFloat(recuperatorios[i].value);
+
+            if (p === null) { alert("Complete las notas de parcial."); return; }
+            
+            // Caso Recursada Directa
+            if (p <= 1 || (r !== null && r <= 1)) {
+                estadoFinal = "RECURSA";
+                motivo = "Obtuvo una nota de 0 o 1.";
+                break;
+            }
+
+            // Lógica de Aprobación vs Promoción
+            if (r !== null) {
+                // Si hay recuperatorio, manda la última nota para la cursada
+                if (r < 4) {
+                    estadoFinal = "RECURSA";
+                    motivo = "Desaprobó el recuperatorio (la última nota manda).";
+                    break;
+                }
+                // Si aprobó el recu con >=4, la cursada está ADENTRO (Mínimo Azul)
+                // Pero para Verde (Promoción), el promedio debe ser >= 7
+                if ((p + r) / 2 < 7) {
+                    if(estadoFinal !== "RECURSA") estadoFinal = "FINAL";
+                }
+            } else {
+                // Sin recuperatorio
+                if (p < 4) {
+                    estadoFinal = "RECURSA"; // Debería haber ido a recu
+                    motivo = "No alcanzó la nota mínima ni realizó recuperatorio.";
+                    break;
+                } else if (p < 7) {
+                    if(estadoFinal !== "RECURSA") estadoFinal = "FINAL";
+                }
+            }
+        }
+
+        if (!promoActiva && estadoFinal === "PROMOCIONA") estadoFinal = "FINAL";
+
+        const resBox = document.getElementById('resultado');
+        const resTit = document.getElementById('res-titulo');
+        const resDet = document.getElementById('res-detalle');
+        resBox.className = "result-box text-center";
+        resBox.style.display = 'block';
+
+        if (estadoFinal === "RECURSA") {
+            resTit.innerText = "RECURSA";
+            resDet.innerText = motivo;
+            resBox.classList.add('status-recursa');
+        } else if (estadoFinal === "PROMOCIONA") {
+            resTit.innerText = "PROMOCIONA";
+            resDet.innerText = "Promedio de 7 o más en todas las instancias.";
+            resBox.classList.add('status-promociona');
+        } else {
+            resTit.innerText = "APRUEBA A FINAL";
+            resDet.innerText = "Cursada regularizada (Nota >= 4). Debe rendir examen final.";
+            resBox.classList.add('status-final');
+        }
+    }
+</script>
+</body>
+</html>
