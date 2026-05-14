@@ -113,30 +113,24 @@
 
             if (p === null) { alert("Complete las notas de parcial."); return; }
             
-            // Caso Recursada Directa
             if (p <= 1 || (r !== null && r <= 1)) {
                 estadoFinal = "RECURSA";
                 motivo = "Obtuvo una nota de 0 o 1.";
                 break;
             }
 
-            // Lógica de Aprobación vs Promoción
             if (r !== null) {
-                // Si hay recuperatorio, manda la última nota para la cursada
                 if (r < 4) {
                     estadoFinal = "RECURSA";
                     motivo = "Desaprobó el recuperatorio (la última nota manda).";
                     break;
                 }
-                // Si aprobó el recu con >=4, la cursada está ADENTRO (Mínimo Azul)
-                // Pero para Verde (Promoción), el promedio debe ser >= 7
                 if ((p + r) / 2 < 7) {
                     if(estadoFinal !== "RECURSA") estadoFinal = "FINAL";
                 }
             } else {
-                // Sin recuperatorio
                 if (p < 4) {
-                    estadoFinal = "RECURSA"; // Debería haber ido a recu
+                    estadoFinal = "RECURSA";
                     motivo = "No alcanzó la nota mínima ni realizó recuperatorio.";
                     break;
                 } else if (p < 7) {
@@ -166,6 +160,9 @@
             resDet.innerText = "Cursada regularizada (Nota >= 4). Debe rendir examen final.";
             resBox.classList.add('status-final');
         }
+
+        // Esta línea desplaza la vista suavemente hasta el resultado
+        resBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 </script>
 </body>
