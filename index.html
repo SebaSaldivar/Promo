@@ -4,18 +4,31 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simulador RAI</title>
+    <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         body { background-color: #f4f7f6; font-family: 'Segoe UI', sans-serif; }
         .card { border: none; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
         .header-section { background: #004a99; color: white; padding: 30px 0; border-radius: 0 0 25px 25px; margin-bottom: 30px; }
         
-        /* Colores solicitados */
-        .status-recursa { background-color: #ff0000 !important; color: white !important; }
-        .status-promociona { background-color: #28a745 !important; color: white !important; }
-        .status-final { background-color: #0000ff !important; color: white !important; }
+        /* Colores de Estados */
+        .status-recursa { background-color: #dc3545 !important; color: white !important; }
+        .status-promociona { background-color: #198754 !important; color: white !important; }
+        .status-final { background-color: #0d6efd !important; color: white !important; }
         
         .result-box { border-radius: 10px; padding: 20px; margin-top: 20px; display: none; }
+        .form-check-aus { font-size: 0.85rem; color: #6c757d; margin-top: 4px; }
+        
+        /* Botón Limpiar con Onda */
+        .btn-limpiar { transition: all 0.3s ease; }
+        .btn-limpiar:hover { background-color: #6c757d; color: white !important; }
+
+        /* Recuadro de Sustento Normativo */
+        .rai-box { border: 1px solid #ced4da; border-radius: 10px; background-color: #ffffff; padding: 15px; margin-top: 15px; display: none; text-align: left; color: #333; }
+        .rai-title { font-weight: bold; color: #004a99; margin-bottom: 8px; font-size: 0.95rem; }
+        .rai-quote { font-style: italic; font-size: 0.9rem; color: #555; border-left: 3px solid #004a99; padding-left: 10px; }
     </style>
 </head>
 <body>
@@ -36,7 +49,7 @@
                 </div>
             </div>
 
-            <div id="form-container" class="card p-4 d-none">
+            <form id="form-container" class="card p-4 d-none" onsubmit="event.preventDefault(); calcularResultado();">
                 <div class="form-check form-switch mb-4">
                     <input class="form-check-input" type="checkbox" id="esPromocionable" checked>
                     <label class="form-check-label" for="esPromocionable">Materia con régimen de promoción</label>
@@ -44,13 +57,32 @@
 
                 <div id="campos-notas"></div>
 
-                <button class="btn btn-dark w-100 mt-3 btn-lg" onclick="calcularResultado()">Verificar Situación</button>
+                <!-- Botones de Acción Agrupados con Iconos -->
+                <div class="row g-2 mt-3">
+                    <div class="col-6">
+                        <button type="submit" class="btn btn-dark w-100 btn-lg d-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-search"></i> Verificar Situación
+                        </button>
+                    </div>
+                    <div class="col-6">
+                        <button type="button" class="btn btn-outline-secondary btn-limpiar w-100 btn-lg d-flex align-items-center justify-content-center gap-2" onclick="limpiarSimulador()">
+                            <i class="bi bi-trash3"></i> Limpiar
+                        </button>
+                    </div>
+                </div>
 
+                <!-- Bloque de Resultados Dinámico -->
                 <div id="resultado" class="result-box text-center">
-                    <h2 id="res-titulo" class="fw-bold"></h2>
+                    <h2 id="res-titulo" class="fw-bold d-flex align-items-center justify-content-center gap-2"></h2>
                     <p id="res-detalle" class="lead mb-0"></p>
                 </div>
-            </div>
+
+                <div id="rai-sustento" class="rai-box">
+                    <div class="rai-title"><i class="bi bi-journal-text me-1"></i> Criterio General de Calificación:</div>
+                    <div id="rai-criterio-general" class="mb-3"></div>
+                    <div id="rai-articulo-especifico" class="rai-quote"></div>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -58,10 +90,50 @@
 <script>
     let modoActual = '';
 
+    const articulosRAI = {
+        oro: `• <em>A los fines de la Regularidad:</em> La nota del recuperatorio <strong>reemplaza</strong> a la calificación del parcial original a efectos de aprobar la cursada o recursar.<br>
+              • <em>A los fines de la Promoción Directa:</em> Las calificaciones se analizan según el tipo de materia:
+              <ul class="margin-bottom: 0; padding-left: 20px;">
+                  <li><strong>En materias cuatrimestrales:</strong> Se promedian matemáticamente la nota del parcial y su recuperatorio para verificar el piso de 7 puntos.</li>
+                  <li><strong>En materias anuales:</strong> La promoción se determina mediante el promedio de las notas finales obtenidas entre el 1° y 2° cuatrimestre (piso de 7 o más).</li>
+              </ul>`,
+
+        acreditacion: `⚖️ <strong>Art. Condiciones de Aprobación y acreditación:</strong><br>
+                 "Para acreditar cada unidad curricular, el estudiante deberá obtener una calificación de cuatro (4) o más puntos, salvo lo previsto para la acreditación sin examen final, en cuyo caso el estudiante deberá obtener una calificación no menor a siete (7) puntos (siempre que el proyecto de cátedra contemple la aprobación sin examen final)."`,
+                 
+        incisoC: `⚖️ <strong>Art. Promoción Directa - Inciso c):</strong><br>
+                 "Obtener un promedio mayor o igual a la  calificación de 7 (siete) entre las evaluaciones parciales y recuperatorios en cada cuatrimestre, quedando excluida de este promedio las evaluaciones complementarias y los aplazos por calificación de 2 (dos) y 3(tres) puntos."`,
+                 
+        incisoD: `⚖️ <strong>Art. Promoción Directa - Inciso d):</strong><br>
+                 "Podrán participar de la instancia de recuperatorio con fines de promoción aquellos/as estudiantes que (...) hayan estado ausentes en la instancia de evaluación parcial correspondiente."<br>
+                 <em>(Al no registrarse calificación numérica en el parcial original, la nota del recuperatorio se asume como nota única de la instancia).</em>`,
+                 
+        regularidadEstandar: `⚖️ <strong>Art. Modalidad de Cursada. Cursada Regular:</strong><br>
+                     "Aprobación de las instancias de evaluación previstas con nota mínima de cuatro (4) puntos para acceder a la instancia de acreditación con examen final (...)."<br>
+                     <em>(El/la estudiante alcanza la regularidad de la cursada y queda habilitado/a para rendir la instancia de acreditación con Examen Final).</em>`,
+                                 
+        incisoF: `⚖️ <strong>Art. Promoción Directa - Inciso f):</strong><br>
+                 "Los/as estudiantes que obt tengan calificaciones de 2 (dos) y 3 (tres) en las instancias parciales no podrán acceder al recuperatorio con fines de promoción. Continuarán bajo el régimen de regularidad vigente..."<br>
+                 <em>(Por normativa, el aplazo original de 2 o 3 extingue el derecho de promoción; el recuperatorio actúa únicamente para intentar regularizar el espacio curricular).</em>`,
+                 
+        reemplazoAplazo: `⚖️ <strong>Art. Promoción Directa - Inciso e):</strong><br>
+                          "En caso de obtener una calificación inferior a 4 (cuatro) en la instancia de recuperatorio, dicha nota constituirá la calificación que cerrará la cursada del primer o segundo cuatrimestre según corresponda, perdiendo la posibilidad de acceder a la promoción directa y dando lugar a recursar la asignatura."<br>
+                          <em>(Al reemplazar la nota del recuperatorio a la del parcial a fines de regularidad, un aplazo en el recuperatorio anula cualquier aprobación previa).</em>`,
+                          
+        aplazocritico: `⚖️ <strong>Art. Evaluación. Condiciones de Aprobación y acreditación:</strong><br>
+                        "(...) Condiciones Particulares: <br>
+                        - Nota numérica 0: falta grave, anulación de examen. Recursa asignatura<br>
+                        - Nota numérica 1: recursa asignatura"`,
+                        
+        dobleAusente: `⚖️ <strong>Art. De las Instancias de Evaluación:</strong><br>
+                       "Parciales obligatorios."`
+    };
+
     function setModo(modo) {
         modoActual = modo;
         document.getElementById('form-container').classList.remove('d-none');
         document.getElementById('resultado').style.display = 'none';
+        document.getElementById('rai-sustento').style.display = 'none';
         const campos = document.getElementById('campos-notas');
         campos.innerHTML = '';
         
@@ -69,34 +141,120 @@
         for(let i=1; i<=iteraciones; i++) {
             campos.innerHTML += `
                 <div class="row mb-3 p-3 border rounded bg-light">
-                    <h6>${modo === 'anual' ? 'Instancia ' + i : 'Evaluación'}</h6>
-                    <div class="col-md-6">
-                        <label class="form-label small">Nota Parcial</label>
-                        <input type="number" class="form-control nota-p" data-id="${i}" min="0" max="10" oninput="validarParcial(this)">
+                    <h6><i class="bi bi-file-earmark-text text-secondary me-1"></i> ${modo === 'anual' ? 'Parcial ' + i : 'Evaluación'}</h6>
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label small fw-bold">Nota Parcial</label>
+                        <input type="number" class="form-control nota-p" id="parcial-${i}" data-id="${i}" min="0" max="10" required oninput="validarParcial(this)">
+                        <div class="form-check form-switch form-check-aus">
+                            <input class="form-check-input" type="checkbox" id="aus-p-${i}" onchange="toggleAusente('parcial-${i}', this)">
+                            <label class="form-check-label" for="aus-p-${i}">Ausente en Parcial</label>
+                        </div>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label small">Nota Recuperatorio</label>
-                        <input type="number" class="form-control nota-r" id="recu-${i}" min="0" max="10" oninput="validarNota(this)">
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label small fw-bold">Nota Recuperatorio</label>
+                        <input type="number" class="form-control nota-r" id="recu-${i}" data-id="${i}" min="0" max="10" oninput="validarNota(this)">
+                        <div class="form-check form-switch form-check-aus">
+                            <input class="form-check-input" type="checkbox" id="aus-r-${i}" onchange="toggleAusente('recu-${i}', this)">
+                            <label class="form-check-label" for="aus-r-${i}">Ausente en Recu.</label>
+                        </div>
                     </div>
                 </div>`;
         }
     }
 
+    function toggleAusente(inputId, checkbox) {
+        const input = document.getElementById(inputId);
+        const id = input.dataset.id;
+        
+        if (checkbox.checked) {
+            input.value = "";
+            input.disabled = true;
+            input.required = false;
+            input.placeholder = "AUSENTE";
+            input.setCustomValidity("");
+            
+            if (inputId.startsWith('parcial')) {
+                const recuInput = document.getElementById(`recu-${id}`);
+                const recuAusCheckbox = document.getElementById(`aus-r-${id}`);
+                if (!recuAusCheckbox.checked) {
+                    recuInput.disabled = false;
+                    recuInput.required = true;
+                    recuInput.placeholder = "";
+                }
+            }
+        } else {
+            input.disabled = false;
+            input.placeholder = "";
+            if (inputId.startsWith('parcial')) {
+                input.required = true;
+                validarParcial(input);
+            } else {
+                const pInput = document.getElementById(`parcial-${id}`);
+                const pVal = pInput.value !== "" ? parseInt(pInput.value) : null;
+                if (pVal === 2 || pVal === 3 || document.getElementById(`aus-p-${id}`).checked) {
+                    input.required = true;
+                }
+            }
+        }
+    }
+
     function validarNota(input) {
-        if(input.value > 10) input.value = 10;
-        if(input.value < 0) input.value = 0;
+        if (input.value !== "") {
+            input.value = Math.floor(input.value);
+            if(input.value > 10) input.value = 10;
+            if(input.value < 0) input.value = 0;
+        }
+        input.setCustomValidity("");
     }
 
     function validarParcial(input) {
         validarNota(input);
         const id = input.dataset.id;
         const recuInput = document.getElementById(`recu-${id}`);
-        if(input.value !== "" && parseFloat(input.value) <= 1) {
+        const recuAusCheckbox = document.getElementById(`aus-r-${id}`);
+        const val = input.value !== "" ? parseInt(input.value) : null;
+        
+        if(val !== null && val <= 1) {
             recuInput.value = "";
             recuInput.disabled = true;
+            recuInput.required = false;
+            recuInput.placeholder = "Inhabilitado";
+            recuAusCheckbox.checked = false;
+            recuAusCheckbox.disabled = true;
         } else {
-            recuInput.disabled = false;
+            recuAusCheckbox.disabled = false;
+            if (!recuAusCheckbox.checked) {
+                recuInput.disabled = false;
+                recuInput.placeholder = "";
+                if (val === 2 || val === 3) {
+                    recuInput.required = true;
+                } else {
+                    recuInput.required = false;
+                }
+            }
         }
+    }
+
+    function limpiarSimulador() {
+        const formulario = document.getElementById('form-container');
+        formulario.reset();
+
+        const inputs = formulario.querySelectorAll('input[type="number"]');
+        inputs.forEach(input => {
+            input.disabled = false;
+            input.placeholder = "";
+        });
+
+        inputs.forEach(input => {
+            if(input.classList.contains('nota-p')) {
+                validarParcial(input);
+            }
+        });
+
+        document.getElementById('resultado').style.display = 'none';
+        document.getElementById('rai-sustento').style.display = 'none';
+        
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function calcularResultado() {
@@ -106,40 +264,143 @@
         
         let estadoFinal = "PROMOCIONA"; 
         let motivo = "";
+        let articuloClave = "";
+        let usoRecuGeneral = false;
 
         for (let i = 0; i < parciales.length; i++) {
-            let p = parciales[i].value === "" ? null : parseFloat(parciales[i].value);
-            let r = recuperatorios[i].value === "" ? null : parseFloat(recuperatorios[i].value);
-
-            if (p === null) { alert("Complete las notas de parcial."); return; }
+            const id = parciales[i].dataset.id;
+            const esAusenteP = document.getElementById(`aus-p-${id}`).checked;
+            const esAusenteR = document.getElementById(`aus-r-${id}`).checked;
             
-            if (p <= 1 || (r !== null && r <= 1)) {
+            let p = esAusenteP ? "AUS" : (parciales[i].value === "" ? null : parseInt(parciales[i].value));
+            let r = esAusenteR ? "AUS" : (recuperatorios[i].value === "" ? null : parseInt(recuperatorios[i].value));
+
+            if (p === null) {
+                parciales[i].setCustomValidity("Por favor, ingrese la nota o marque Ausente.");
+                parciales[i].reportValidity();
+                return;
+            }
+            if (r === null && (p === 2 || p === 3 || p === "AUS")) {
+                recuperatorios[i].setCustomValidity("Esta instancia requiere una nota o marcar Ausente.");
+                recuperatorios[i].reportValidity();
+                return;
+            }
+            
+            if (r !== null && r !== "AUS") usoRecuGeneral = true;
+
+            if (p === "AUS") {
+                if (r === "AUS") {
+                    estadoFinal = "RECURSA";
+                    motivo = "Ausente tanto en el parcial como en el recuperatorio.";
+                    articuloClave = "dobleAusente";
+                    break;
+                } else if (r <= 1) {
+                    estadoFinal = "RECURSA";
+                    motivo = "Obtuvo una nota crítica de aplazo (0 o 1) en el recuperatorio.";
+                    articuloClave = "aplazocritico";
+                    break;
+                } else if (r < 4) {
+                    estadoFinal = "RECURSA";
+                    motivo = "Desaprobó el recuperatorio por ausencia.";
+                    articuloClave = "reemplazoAplazo";
+                    break;
+                } else if (r < 7) {
+                    if (estadoFinal !== "RECURSA") {
+                        estadoFinal = "FINAL";
+                        articuloClave = "regularidadEstandar";
+                    }
+                } else {
+                    if (estadoFinal !== "RECURSA" && estadoFinal !== "FINAL") {
+                        articuloClave = "incisoD";
+                    }
+                }
+                continue;
+            }
+
+            if (p <= 1) {
                 estadoFinal = "RECURSA";
-                motivo = "Obtuvo una nota de 0 o 1.";
+                motivo = "Obtuvo una calificación crítica (0 o 1) en el parcial.";
+                articuloClave = "aplazocritico";
                 break;
+            }
+
+            if (r === "AUS") {
+                if (p === 2 || p === 3) {
+                    estadoFinal = "RECURSA";
+                    motivo = "Desaprobó el parcial (2 o 3) y estuvo ausente en el recuperatorio.";
+                    articuloClave = "incisoF";
+                    break;
+                } else if (p < 7) {
+                    if (estadoFinal !== "RECURSA") {
+                        estadoFinal = "FINAL";
+                        articuloClave = "regularidadEstandar";
+                    }
+                } else {
+                    if (estadoFinal !== "RECURSA" && estadoFinal !== "FINAL") {
+                        articuloClave = modoActual === 'anual' ? "incisoC" : "acreditacion";
+                    }
+                }
+                continue;
+            }
+
+            if (r !== null && r <= 1) {
+                estadoFinal = "RECURSA";
+                motivo = "Obtuvo una calificación de aplazo crítico (0 o 1) en el recuperatorio.";
+                articuloClave = "aplazocritico";
+                break;
+            }
+
+            if (p === 2 || p === 3) {
+                if (r < 4) {
+                    estadoFinal = "RECURSA";
+                    motivo = "Desaprobó el recuperatorio.";
+                    articuloClave = "reemplazoAplazo";
+                    break;
+                } else {
+                    if (estadoFinal !== "RECURSA") {
+                        estadoFinal = "FINAL";
+                        articuloClave = "incisoF";
+                    }
+                    continue; 
+                }
             }
 
             if (r !== null) {
                 if (r < 4) {
                     estadoFinal = "RECURSA";
-                    motivo = "Desaprobó el recuperatorio (la última nota manda).";
+                    motivo = "La última nota (Recuperatorio) es un aplazo menor a 4. Anula el parcial aprobado.";
+                    articuloClave = "reemplazoAplazo";
                     break;
                 }
-                if ((p + r) / 2 < 7) {
-                    if(estadoFinal !== "RECURSA") estadoFinal = "FINAL";
+                
+                if ((p + r) / 2 >= 7) {
+                    if (estadoFinal !== "RECURSA" && estadoFinal !== "FINAL") {
+                        articuloClave = "incisoC";
+                    }
+                } else {
+                    if (estadoFinal !== "RECURSA") {
+                        estadoFinal = "FINAL";
+                        articuloClave = "incisoC";
+                    }
                 }
             } else {
-                if (p < 4) {
-                    estadoFinal = "RECURSA";
-                    motivo = "No alcanzó la nota mínima ni realizó recuperatorio.";
-                    break;
-                } else if (p < 7) {
-                    if(estadoFinal !== "RECURSA") estadoFinal = "FINAL";
+                if (p < 7) {
+                    if (estadoFinal !== "RECURSA") {
+                        estadoFinal = "FINAL";
+                        articuloClave = "regularidadEstandar";
+                    }
+                } else {
+                    if (estadoFinal !== "RECURSA" && estadoFinal !== "FINAL") {
+                        articuloClave = modoActual === 'anual' ? "incisoC" : "acreditacion";
+                    }
                 }
             }
         }
 
-        if (!promoActiva && estadoFinal === "PROMOCIONA") estadoFinal = "FINAL";
+        if (!promoActiva && estadoFinal === "PROMOCIONA") {
+            estadoFinal = "FINAL";
+            articuloClave = "regularidadEstandar";
+        }
 
         const resBox = document.getElementById('resultado');
         const resTit = document.getElementById('res-titulo');
@@ -148,20 +409,33 @@
         resBox.style.display = 'block';
 
         if (estadoFinal === "RECURSA") {
-            resTit.innerText = "RECURSA";
+            resTit.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i> RECURSA';
             resDet.innerText = motivo;
             resBox.classList.add('status-recursa');
         } else if (estadoFinal === "PROMOCIONA") {
-            resTit.innerText = "PROMOCIONA";
-            resDet.innerText = "Promedio de 7 o más en todas las instancias.";
+            resTit.innerHTML = '<i class="bi bi-patch-check-fill"></i> PROMOCIONA';
+            resDet.innerText = "Condición de promoción directa alcanzada.";
             resBox.classList.add('status-promociona');
         } else {
-            resTit.innerText = "APRUEBA A FINAL";
+            resTit.innerHTML = '<i class="bi bi-book-half"></i> APRUEBA, A FINAL';
             resDet.innerText = "Cursada regularizada (Nota >= 4). Debe rendir examen final.";
             resBox.classList.add('status-final');
         }
 
-        // Esta línea desplaza la vista suavemente hasta el resultado
+        const raiSustento = document.getElementById('rai-sustento');
+        const raiGeneral = document.getElementById('rai-criterio-general');
+        const raiEspecifico = document.getElementById('rai-articulo-especifico');
+        
+        raiSustento.style.display = 'block';
+        
+        if (usoRecuGeneral) {
+            raiGeneral.innerHTML = articulosRAI.oro + "<hr>";
+        } else {
+            raiGeneral.innerHTML = "";
+        }
+        
+        raiEspecifico.innerHTML = articulosRAI[articuloClave] || "";
+
         resBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 </script>
