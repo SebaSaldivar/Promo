@@ -4,14 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simulador RAI</title>
-    <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
+
         body { background-color: #f4f7f6; font-family: 'Segoe UI', sans-serif; }
-        .card { border: none; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
         .header-section { background: #004a99; color: white; padding: 30px 0; border-radius: 0 0 25px 25px; margin-bottom: 30px; }
+        
+        /* El formulario y selectores mantienen su estructura limpia clara */
+        .card { border: none; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); color: #333; }
         
         /* Colores de Estados */
         .status-recursa { background-color: #dc3545 !important; color: white !important; }
@@ -21,7 +22,14 @@
         .result-box { border-radius: 10px; padding: 20px; margin-top: 20px; display: none; }
         .form-check-aus { font-size: 0.85rem; color: #6c757d; margin-top: 4px; }
         
-        /* Botón Limpiar con Onda */
+        /* Estilos fijos para los botones de acción (Desktop y Mobile) */
+        .btn-accion-fijo { 
+            height: 52px; 
+            width: 100%; 
+            max-width: 240px; 
+            font-size: 1rem; 
+            font-weight: 500;
+        }
         .btn-limpiar { transition: all 0.3s ease; }
         .btn-limpiar:hover { background-color: #6c757d; color: white !important; }
 
@@ -35,7 +43,7 @@
 
 <div class="header-section text-center">
     <h1>Simulador de Calificaciones RAI</h1>
-    <p>2026</p>
+    <p class="mb-0">2026</p>
 </div>
 
 <div class="container">
@@ -57,21 +65,15 @@
 
                 <div id="campos-notas"></div>
 
-                <!-- Botones de Acción Agrupados con Iconos -->
-                <div class="row g-2 mt-3">
-                    <div class="col-6">
-                        <button type="submit" class="btn btn-dark w-100 btn-lg d-flex align-items-center justify-content-center gap-2">
-                            <i class="bi bi-search"></i> Verificar Situación
-                        </button>
-                    </div>
-                    <div class="col-6">
-                        <button type="button" class="btn btn-outline-secondary btn-limpiar w-100 btn-lg d-flex align-items-center justify-content-center gap-2" onclick="limpiarSimulador()">
-                            <i class="bi bi-trash3"></i> Limpiar
-                        </button>
-                    </div>
+                <div class="d-flex justify-content-center gap-3 mt-4">
+                    <button type="submit" class="btn btn-dark btn-accion-fijo d-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-search"></i> Verificar Situación
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-limpiar btn-accion-fijo d-flex align-items-center justify-content-center gap-2" onclick="limpiarSimulador()">
+                        <i class="bi bi-trash3"></i> Limpiar
+                    </button>
                 </div>
 
-                <!-- Bloque de Resultados Dinámico -->
                 <div id="resultado" class="result-box text-center">
                     <h2 id="res-titulo" class="fw-bold d-flex align-items-center justify-content-center gap-2"></h2>
                     <p id="res-detalle" class="lead mb-0"></p>
@@ -102,7 +104,7 @@
                  "Para acreditar cada unidad curricular, el estudiante deberá obtener una calificación de cuatro (4) o más puntos, salvo lo previsto para la acreditación sin examen final, en cuyo caso el estudiante deberá obtener una calificación no menor a siete (7) puntos (siempre que el proyecto de cátedra contemple la aprobación sin examen final)."`,
                  
         incisoC: `⚖️ <strong>Art. Promoción Directa - Inciso c):</strong><br>
-                 "Obtener un promedio mayor o igual a la  calificación de 7 (siete) entre las evaluaciones parciales y recuperatorios en cada cuatrimestre, quedando excluida de este promedio las evaluaciones complementarias y los aplazos por calificación de 2 (dos) y 3(tres) puntos."`,
+                 "Obtener un promedio mayor o igual a la  calificación de 7 (siete) entre las evaluaciones parciales y recuperatorios in cada cuatrimestre, quedando excluida de este promedio las evaluaciones complementarias y los aplazos por calificación de 2 (dos) y 3(tres) puntos."`,
                  
         incisoD: `⚖️ <strong>Art. Promoción Directa - Inciso d):</strong><br>
                  "Podrán participar de la instancia de recuperatorio con fines de promoción aquellos/as estudiantes que (...) hayan estado ausentes en la instancia de evaluación parcial correspondiente."<br>
@@ -368,7 +370,7 @@
             if (r !== null) {
                 if (r < 4) {
                     estadoFinal = "RECURSA";
-                    motivo = "La última nota (Recuperatorio) es un aplazo menor a 4. Anula el parcial aprobado.";
+                    motivo = "La última nota (Recuperatorio) es un aplazo de menor a 4. Anula el parcial aprobado.";
                     articuloClave = "reemplazoAplazo";
                     break;
                 }
